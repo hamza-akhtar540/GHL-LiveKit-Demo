@@ -47,7 +47,7 @@ export type GhlMessageType = "SMS" | "Email" | "WhatsApp" | "IG" | "FB" | "Custo
  * back to them except email or SMS. The reply box is a cross-channel follow-up
  * tool, not a way to continue the chat.
  */
-export type SendableChannel = "Email" | "SMS";
+export type SendableChannel = "Email" | "SMS" | "WhatsApp" | "IG" | "FB";
 
 export interface SendMessageInput {
   channel: SendableChannel;

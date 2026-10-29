@@ -14,6 +14,7 @@ export const ADMIN_ONLY_READS = new Set([
   "emails/:id",
   "leads/:id",
   "contacts/:id",
+  "campaigns",
 ]);
 
 /** Keys whose values are contact details wherever they appear in a response. */

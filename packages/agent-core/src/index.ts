@@ -90,3 +90,11 @@ export { runAbandonedFollowUps, dueTrigger } from "./automation/abandoned.js";
 export { syncSocialDms } from "./social/dm-sync.js";
 export { validateContactForm, CONTACT_FIELDS } from "./contact-form.js";
 export type { ContactField, ContactCheck } from "./contact-form.js";
+
+export { CampaignEngine } from "./campaigns/engine.js";
+export { PgCampaignStore, MemoryCampaignStore } from "./campaigns/store.js";
+export type { CampaignStore, Enrolment, StepRow, CampaignChannel } from "./campaigns/store.js";
+export { pickChannel, CHANNEL_LABEL } from "./campaigns/channel.js";
+export { composeCampaignMessage, composeAnswer } from "./campaigns/compose.js";
+export { SCENARIOS, startScenario, startIncoming, planShow, runShow } from "./campaigns/demo.js";
+export type { ShowOptions, ShowItem } from "./campaigns/demo.js";

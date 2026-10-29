@@ -24,6 +24,9 @@
     "social": "tsx scripts/social.ts",
     "admin:write-test": "tsx scripts/admin-write-test.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
+    "demo:chat": "tsx scripts/demo-chat.ts",
+    "showtime": "tsx scripts/showtime.ts",
+    "showtime:clear": "tsx scripts/showtime-clear.ts",
     "backfill:booking-contacts": "tsx scripts/backfill-booking-contacts.ts",
     "backfill:conversation-leads": "tsx scripts/backfill-conversation-leads.ts"
   },

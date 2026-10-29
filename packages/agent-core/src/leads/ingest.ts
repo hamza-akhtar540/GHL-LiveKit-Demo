@@ -3,6 +3,7 @@ import type { ConversationStore } from "../conversation/types.js";
 import type { IndustryConfig } from "../industries/types.js";
 import { scoreLead } from "../scoring.js";
 import { identityKeysFor, isContactable, submissionIdFor } from "./identity.js";
+import type { CampaignEngine } from "../campaigns/engine.js";
 import { tagsFor } from "./tags.js";
 import type { LeadStore } from "./store.js";
 import type { IngestResult, Lead } from "./types.js";
@@ -23,6 +24,8 @@ export interface IngestDeps {
   store: LeadStore;
   crm?: CrmSync;
   conversations?: ConversationStore;
+  /** When set, a new lead starts an outgoing campaign on the channel they used. */
+  campaigns?: CampaignEngine;
   cfg: IndustryConfig;
   onLog?: (msg: string, data?: Record<string, unknown>) => void;
 }
@@ -106,6 +109,7 @@ export class LeadIngestor {
     }
 
     const keys = identityKeysFor(identity);
+    let createdOpportunity: string | null = null;
     const tags = tagsFor(lead);
 
     // --- who is this? ------------------------------------------------------
@@ -206,6 +210,7 @@ export class LeadIngestor {
         score,
         outcome: merged ? "qualified" : "new",
       });
+      createdOpportunity = opportunityId;
       if (opportunityId) await store.update(id, { opportunityId });
     }
 
@@ -225,6 +230,7 @@ export class LeadIngestor {
             : lead.source === "chat" ? "chat"
             : lead.source === "instagram_dm" ? "instagram"
             : lead.source === "facebook_dm" ? "facebook"
+            : lead.source === "whatsapp" ? "whatsapp"
             : "email",
         });
         // Only seed when empty — a retry must not duplicate the opening turn.
@@ -257,6 +263,26 @@ export class LeadIngestor {
       identityKey: keys[0],
       processed: true,
     });
+
+    // Chat and voice already get their own follow-up from the agent's session end
+    // and the abandoned sweep, so they are left to that. Everything else is a
+    // lead we have not spoken to, and gets a campaign. Only on first sight: a
+    // returning contact who already replied should not be restarted.
+    if (this.deps.campaigns && status === "created" && contactId && lead.source !== "chat" && lead.source !== "voice") {
+      try {
+        await this.deps.campaigns.enrol({
+          lead,
+          leadId: id,
+          contactId,
+          opportunityId: createdOpportunity,
+          conversationId,
+          simulated: lead.simulated,
+          fast: lead.simulated,
+        });
+      } catch (err) {
+        onLog("campaign enrolment failed", { id, err: String(err) });
+      }
+    }
 
     onLog(`lead ${status}`, { id, source: lead.source, contactId, tags: tags.length });
     return { leadId: id, status, contactId, conversationId, tags };

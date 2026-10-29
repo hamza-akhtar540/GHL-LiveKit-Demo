@@ -133,6 +133,25 @@
     text-transform: uppercase; width: 92px; padding-top: 3px; }
   .spaces span { color: var(--ink-soft); font-size: .99rem; }
 
+  .enquire { background: var(--wash); }
+  .enquire .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+  .enquire form { background: var(--paper); border-radius: 14px; padding: 28px; box-shadow: 0 1px 0 var(--line), 0 12px 32px rgba(22,36,31,.06); }
+  .enquire .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .enquire label { display: block; font-size: .82rem; font-weight: 600; color: var(--ink-soft); margin: 0 0 5px; }
+  .enquire .f { margin-bottom: 14px; }
+  .enquire input, .enquire select, .enquire textarea {
+    width: 100%; font: inherit; font-size: .98rem; color: var(--ink); background: var(--paper);
+    border: 1.5px solid var(--line); border-radius: 9px; padding: 10px 12px; outline: none;
+  }
+  .enquire input:focus, .enquire select:focus, .enquire textarea:focus { border-color: var(--brass); }
+  .enquire .f.bad input, .enquire .f.bad select { border-color: #d64545; }
+  .enquire .err { color: #d64545; font-size: .8rem; margin-top: 3px; min-height: 0; }
+  .enquire .btn { width: 100%; border: 0; cursor: pointer; font: inherit; }
+  .enquire .btn:disabled { opacity: .6; cursor: default; }
+  .enquire .done { text-align: center; padding: 28px 8px; }
+  .enquire .done h3 { margin-bottom: 8px; }
+  .enquire .fine { font-size: .8rem; color: var(--muted); margin: 12px 0 0; text-align: center; }
+  @media (max-width: 800px) { .enquire .wrap { grid-template-columns: 1fr; gap: 28px; } .enquire .row { grid-template-columns: 1fr; } }
   .close { background: var(--sand); text-align: center; }
   .close p { color: var(--ink-soft); margin: 16px auto 0; max-width: 46ch; font-size: 1.06rem; }
   .close .cta-row { justify-content: center; }
@@ -342,6 +361,29 @@
   </div>
 </section>
 
+<section class="enquire" id="enquire">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Plan your stay</div>
+      <h2>Prefer to write? Leave your details.</h2>
+      <p style="color: var(--ink-soft); margin-top: 16px;">Tell us what you have in mind and someone will reply within the day — with real availability, not a template.</p>
+    </div>
+    <form id="lead-form" novalidate>
+      <div class="f"><label for="lf-name">Full name</label><input id="lf-name" name="full_name" autocomplete="name"><div class="err"></div></div>
+      <div class="row">
+        <div class="f"><label for="lf-email">Email</label><input id="lf-email" name="email" type="email" autocomplete="email" autocapitalize="off"><div class="err"></div></div>
+        <div class="f"><label for="lf-phone">Phone</label><input id="lf-phone" name="phone" type="tel" autocomplete="tel" placeholder="+1 512 555 0100"><div class="err"></div></div>
+      </div>
+      <div class="f"><label for="lf-topic">I'm interested in</label>
+        <select id="lf-topic" name="interest"><option>A room</option><option>A table at Halcyon</option><option>An event or group</option><option>Something else</option></select></div>
+      <div class="f"><label for="lf-msg">Anything we should know?</label><textarea id="lf-msg" name="message" rows="3" placeholder="Dates, number of guests, occasion…"></textarea></div>
+      <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+      <button class="btn" type="submit">Send enquiry</button>
+      <p class="fine" id="lf-status">We only use these to reply to you.</p>
+    </form>
+  </div>
+</section>
+
 <section class="close">
   <div class="wrap">
     <h2>Ask us anything.</h2>
@@ -368,6 +410,53 @@
       if (bubble) bubble.click();
     });
   });
+</script>
+<script>
+  // Lead capture form. Same rules as the chat widget's form; the server re-checks.
+  (function () {
+    var form = document.getElementById("lead-form");
+    if (!form) return;
+    var status = document.getElementById("lf-status");
+    var rules = {
+      full_name: function (v) { v = v.trim(); return v.length >= 2 && /\p{L}/u.test(v) ? "" : "Enter your full name"; },
+      email: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? "" : "Enter a valid email address"; },
+      phone: function (v) { var p = v.trim().replace(/[\s().-]/g, ""); if (p.indexOf("00") === 0) p = "+" + p.slice(2); return /^\+?\d{8,15}$/.test(p) ? "" : "Enter a phone number with country code"; },
+    };
+    function phoneOf(v) { var p = v.trim().replace(/[\s().-]/g, ""); return p.indexOf("00") === 0 ? "+" + p.slice(2) : p; }
+    function check(name) {
+      var inp = form.elements[name], box = inp.closest(".f"), msg = rules[name](inp.value);
+      box.classList.toggle("bad", !!msg);
+      box.querySelector(".err").textContent = msg;
+      return !msg;
+    }
+    Object.keys(rules).forEach(function (n) {
+      form.elements[n].addEventListener("blur", function () { check(n); });
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var ok = Object.keys(rules).map(check).every(Boolean);
+      if (!ok) { form.querySelector(".bad input").focus(); return; }
+      if (form.elements.website.value) return; // honeypot
+      var btn = form.querySelector("button");
+      btn.disabled = true; btn.textContent = "Sending…";
+      var body = {
+        full_name: form.elements.full_name.value.trim(),
+        email: form.elements.email.value.trim().toLowerCase(),
+        phone: phoneOf(form.elements.phone.value),
+        interest: form.elements.interest.value,
+        message: form.elements.message.value.trim() || "Enquiry from the website: " + form.elements.interest.value,
+      };
+      fetch("/api/leads/form", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); })
+        .then(function () {
+          form.innerHTML = '<div class="done"><h3>Thank you, ' + body.full_name.split(" ")[0].replace(/[<&>]/g, "") + '.</h3><p style="color:var(--ink-soft);margin:0">We have your enquiry and will reply to ' + body.email.replace(/[<&>]/g, "") + ' shortly.</p></div>';
+        })
+        .catch(function () {
+          btn.disabled = false; btn.textContent = "Send enquiry";
+          status.textContent = "Something went wrong. Please try again, or use the chat.";
+        });
+    });
+  })();
 </script>
 <script src="/widget.js"
         data-name="The Fairmount"

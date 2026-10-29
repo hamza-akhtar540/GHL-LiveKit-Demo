@@ -24,7 +24,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 const TONE: Record<string, ChipProps["color"]> = {
   // outcomes / statuses that mean good
-  booked: "success", confirmed: "success", sent: "success", created: "success", published: "success", won: "success", showed: "success", open: "info",
+  booked: "success", replied: "success", recorded: "info", active: "info", exhausted: "error", stopped: "default", held: "warning", confirmed: "success", sent: "success", created: "success", published: "success", won: "success", showed: "success", open: "info",
   // waiting on a person
   send_disabled: "warning", composed: "warning", scheduled: "info", draft: "default", merged: "info", handed_off: "warning", received: "warning",
   // bad
@@ -34,6 +34,9 @@ const TONE: Record<string, ChipProps["color"]> = {
 };
 
 const LABEL: Record<string, string> = {
+  recorded: "Sent",
+  held: "Held · dry run",
+  exhausted: "No reply",
   send_disabled: "Held · awaiting send",
   composed: "Ready to send",
   handed_off: "Needs a human",

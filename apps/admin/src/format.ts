@@ -27,6 +27,7 @@ export function money(v: unknown): string {
 export const TRIGGER_LABEL: Record<string, string> = {
   new_lead: "New lead",
   thank_you: "Thank you",
+  chat_ended: "Chat ended",
   abandoned_1h: "Nudge · 1 hour",
   abandoned_24h: "Nudge · 24 hours",
   abandoned_3d: "Nudge · 3 days",
@@ -38,6 +39,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   web_form: "Web form",
   facebook_lead_ad: "Facebook ad",
   instagram_dm: "Instagram DM",
+  whatsapp: "WhatsApp",
   facebook_dm: "Facebook DM",
   chat: "Chat",
   voice: "Voice",

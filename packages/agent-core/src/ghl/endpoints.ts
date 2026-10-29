@@ -36,6 +36,8 @@ export const paths = {
   bookAppointment: () => `/calendars/events/appointments`,
   getAppointment: (id: string) => `/calendars/events/appointments/${id}`,
   sendMessage: () => `/conversations/messages`,
+  /** Records a message in a thread without delivering it. Used for simulated leads. */
+  recordMessage: () => `/conversations/messages/inbound`,
   addNote: (contactId: string) => `/contacts/${contactId}/notes`,
   listCalendars: () => `/calendars/`,
   /**

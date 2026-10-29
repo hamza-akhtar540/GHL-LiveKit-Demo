@@ -20,3 +20,5 @@ lead-convos/
 transcripts/
 lead-captures/
 graphify-out/
+.playwright-profile/
+e2e/videos/

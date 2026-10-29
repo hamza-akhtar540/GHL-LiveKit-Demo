@@ -35,7 +35,7 @@ interface LeadDetail extends Lead {
   raw?: unknown;
 }
 
-const SOURCES = ["instagram_dm", "facebook_dm", "chat", "voice", "web_form", "facebook_lead_ad", "email", "webhook", "manual"];
+const SOURCES = ["instagram_dm", "facebook_dm", "whatsapp", "chat", "voice", "web_form", "facebook_lead_ad", "email", "webhook", "manual"];
 const STATUSES = ["created", "merged", "duplicate", "rejected", "received", "failed"];
 
 function LeadDialog({ id, onClose, onChanged }: { id: string | null; onClose(): void; onChanged(): void }) {

@@ -1,3 +1,4 @@
+import type { CampaignEngine } from "../campaigns/engine.js";
 import type { IndustryConfig } from "../industries/types.js";
 import { CrmSync } from "../crm/sync.js";
 import { PgConversationStore } from "../conversation/pg-store.js";
@@ -36,6 +37,8 @@ export interface AutomationOptions {
   /** Run every job once, then stop. For scripts and tests. */
   once?: boolean;
   log?: (job: string, msg: string, data?: Record<string, unknown>) => void;
+  /** Shared with the web server so one process owns every running campaign. */
+  campaigns?: CampaignEngine;
 }
 
 export interface Automation {
@@ -76,6 +79,7 @@ export async function startAutomation(opts: AutomationOptions): Promise<Automati
     store: leadStore,
     crm: hasGhl ? new CrmSync() : undefined,
     conversations,
+    campaigns: opts.campaigns,
     cfg,
     onLog: (m, d) => log("lead-retry", m, d),
   });
@@ -124,6 +128,13 @@ export async function startAutomation(opts: AutomationOptions): Promise<Automati
       // GHL allows ~100 requests per 10s and one lead costs about five.
       await sleep(1200);
     }
+  }
+
+  /** The outgoing campaigns: send what is due, and notice replies. */
+  async function campaignsJob(): Promise<void> {
+    if (!write || !opts.campaigns) return;
+    const r = await opts.campaigns.run();
+    if (r.sent || r.replies) log("campaigns", `sent ${r.sent}, replies ${r.replies}`);
   }
 
   /** Nudge people who went quiet without booking — 1h, 24h, then 3 days. */
@@ -201,6 +212,9 @@ export async function startAutomation(opts: AutomationOptions): Promise<Automati
   const jobs: Job[] = [
     { name: "lead-retry", every: everyMin("SCHED_LEAD_RETRY_MIN", 5), run: leadRetry },
     { name: "abandoned", every: everyMin("SCHED_ABANDONED_MIN", 5), note: "1h / 24h / 3d follow-ups", run: abandoned },
+    ...(hasGhl && opts.campaigns
+      ? [{ name: "campaigns", every: everyMin("SCHED_CAMPAIGN_MIN", 1), note: "outgoing follow-up + reply detection", run: campaignsJob } as Job]
+      : []),
     ...(hasGhl && (process.env.SOCIAL_DM_SYNC ?? "on").trim().toLowerCase() !== "off"
       ? [{ name: "social-dms", every: everyMin("SCHED_DM_MIN", 2), note: "Facebook + Instagram DMs → leads", run: socialDms } as Job]
       : []),

@@ -14,6 +14,7 @@ import { LeadsPage } from "./pages/Leads";
 import { BookingsPage } from "./pages/Bookings";
 import { EmailsPage } from "./pages/Emails";
 import { SocialPage } from "./pages/Social";
+import { CampaignsPage } from "./pages/Campaigns";
 import { ContactsPage, LivePage, NeedsHumanPage, OpportunitiesPage } from "./pages/Lists";
 import { Box } from "./components/sys";
 
@@ -52,6 +53,7 @@ function Shell({ mode, onToggleMode }: { mode: Mode; onToggleMode(): void }) {
           <Route path="/opportunities" element={<OpportunitiesPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/emails" element={<EmailsPage />} />
+          <Route path="/campaigns" element={<CampaignsPage />} />
           <Route path="/social" element={<SocialPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

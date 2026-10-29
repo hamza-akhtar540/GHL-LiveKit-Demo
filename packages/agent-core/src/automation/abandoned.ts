@@ -114,6 +114,8 @@ export async function runAbandonedFollowUps(deps: AbandonedDeps): Promise<Abando
     // Checking only for `sent` would re-compose every tick in dry_run, where
     // nothing is ever sent, and spend LLM quota on an email that already exists.
     if (await store.getEmail(`${leadId}:${trigger}`)) continue;
+    // The 1h nudge is the fallback for chats whose session-end email never ran.
+    if (trigger === "abandoned_1h" && (await store.getEmail(`${leadId}:chat_ended`))) continue;
 
     const res = await followUp.send({
       leadId,

@@ -13,6 +13,14 @@
  */
 const ATTEMPTS = 4;
 
+/**
+ * A model that has run out of QUOTA (as opposed to being briefly busy) will not
+ * recover in a few seconds, so it is skipped for a while instead of being retried
+ * on every call. Callers already have a plain-text fallback for a failed call.
+ */
+const COOLDOWN_MS = 5 * 60_000;
+const exhaustedUntil = new Map<string, number>();
+
 export interface GeminiJsonOptions {
   /** Named in the error, so a failure says which feature it came from. */
   purpose: string;
@@ -31,6 +39,10 @@ export async function geminiJson(prompt: string, opts: GeminiJsonOptions): Promi
 
   let lastError = "no attempt made";
   for (const model of models) {
+    if ((exhaustedUntil.get(model) ?? 0) > Date.now()) {
+      lastError = `Gemini quota exhausted (${model}), skipped for a few minutes`;
+      continue;
+    }
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
@@ -54,6 +66,10 @@ export async function geminiJson(prompt: string, opts: GeminiJsonOptions): Promi
       }
 
       lastError = `Gemini ${res.status} (${model}): ${(await res.text()).slice(0, 200)}`;
+      if (res.status === 429 && /quota/i.test(lastError)) {
+        exhaustedUntil.set(model, Date.now() + COOLDOWN_MS);
+        break;
+      }
       if (res.status !== 429 && res.status < 500) throw new Error(lastError);
       if (attempt < ATTEMPTS - 1) await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
     }

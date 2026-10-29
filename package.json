@@ -3,14 +3,19 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.2",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "ghl:smoke": "pnpm --filter @ghl-lk/agent-core smoke",
-    "webhook:listen": "pnpm --filter @ghl-lk/agent-core webhook"
+    "webhook:listen": "pnpm --filter @ghl-lk/agent-core webhook",
+    "showcase": "tsx e2e/showcase.ts",
+    "showtime": "pnpm --filter @ghl-lk/agent-core showtime",
+    "showtime:clear": "pnpm --filter @ghl-lk/agent-core showtime:clear"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -22,6 +27,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "dotenv": "^16.6.1",
+    "playwright": "^1.64.1",
     "tsx": "^4.19.2",
     "turbo": "^2.3.3",
     "typescript": "^5.7.2",

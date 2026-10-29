@@ -11,6 +11,7 @@ export type LeadSource =
   | "facebook_lead_ad"
   | "instagram_dm"
   | "facebook_dm"
+  | "whatsapp"
   | "chat"
   | "voice"
   | "email"
@@ -31,6 +32,8 @@ export interface Lead {
    * one-message conversation for the same person.
    */
   conversationRef?: string;
+  /** Demo leads: the campaign records its messages in GHL instead of delivering them. */
+  simulated?: boolean;
   fullName?: string;
   email?: string;
   phone?: string;

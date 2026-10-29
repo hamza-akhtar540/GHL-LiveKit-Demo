@@ -8,7 +8,7 @@ function requireEnv(name: string): string {
 }
 
 export default defineConfig({
-  schema: ["./src/conversation/schema.ts", "./src/leads/schema.ts", "./src/social/schema.ts"],
+  schema: ["./src/conversation/schema.ts", "./src/leads/schema.ts", "./src/social/schema.ts", "./src/campaigns/schema.ts"],
   out: "./drizzle",
   dialect: "postgresql",
   dbCredentials: {

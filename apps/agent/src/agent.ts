@@ -21,6 +21,7 @@ import {
   FileConversationStore,
   GhlBookingStore,
   GhlClient,
+  LeadFollowUp,
   LeadIngestor,
   MemoryBookingStore,
   PgConversationStore,
@@ -173,6 +174,17 @@ export default defineAgent({
         })
       : undefined;
 
+    // Written the moment something happens, not on a timer. Whether it is sent is
+    // LEAD_AUTOSEND's call; either way it is saved and shows in the console.
+    const followUp = leadStore
+      ? new LeadFollowUp({
+          store: leadStore,
+          conversations,
+          cfg,
+          onLog: (msg: string, data?: Record<string, unknown>) => logger.info(data ?? {}, msg),
+        })
+      : undefined;
+
     async function syncBookedLead(contact: Record<string, string>, code: string): Promise<void> {
       const contactId = contact.contactId;
       if (!crm || !contactId) return;
@@ -204,6 +216,20 @@ export default defineAgent({
       const convo = await conversations.get(recorderId);
       if (convo) await crm.saveTranscript(contactId, convo.messages);
       logger.info({ contactId, score }, "crm updated for booking");
+
+      // Booked: thank them straight away. Waits for the recorder so the email is
+      // written from a conversation that already holds the booking code and name.
+      if (followUp && contact.email) {
+        await recorder.settled();
+        const res = await followUp.send({
+          leadId: `chat:${recorderId}`,
+          contactId,
+          conversationId: recorderId,
+          recipient: contact.email,
+          trigger: "thank_you",
+        });
+        logger.info({ status: res.status, reason: res.reason }, "booking thank-you email");
+      }
     }
 
     /**
@@ -734,12 +760,21 @@ export default defineAgent({
         "conversation ingested as a lead",
       );
 
-      // No email is sent here. A web-form lead is a stranger, so it gets a
-      // `new_lead` first touch straight away. This person was just talking to us,
-      // and `new_lead` tells the model to assume they have NOT spoken to anyone —
-      // which wrote an email ignoring the conversation they had a minute ago. The
-      // automation's abandoned sweep sends the 1h / 24h / 3d follow-ups instead,
-      // each composed from this transcript.
+      // The chat is over and nothing was booked: write the follow-up now, while
+      // the conversation is fresh. The 24h and 3d nudges still come from the sweep.
+      if (followUp && email && result.status !== "duplicate" && result.status !== "rejected") {
+        const res = await followUp.send({
+          leadId: result.leadId,
+          contactId: result.contactId,
+          conversationId: recorderId,
+          recipient: email,
+          trigger: "chat_ended",
+        });
+        logger.info({ status: res.status, reason: res.reason }, "chat-ended follow-up email");
+      }
+
+      // `new_lead` would be wrong here: it tells the model the person has not
+      // spoken to us yet, and this one just did.
     }
 
     // Voice and text share this one session. That is the whole trick behind

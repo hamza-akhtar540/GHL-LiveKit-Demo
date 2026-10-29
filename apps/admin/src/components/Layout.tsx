@@ -27,6 +27,7 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUpOutlined";
 import ContactsIcon from "@mui/icons-material/ContactsOutlined";
 import MailIcon from "@mui/icons-material/MailOutlined";
 import CampaignIcon from "@mui/icons-material/CampaignOutlined";
+import RouteIcon from "@mui/icons-material/AltRouteOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import DarkModeIcon from "@mui/icons-material/DarkModeOutlined";
 import LightModeIcon from "@mui/icons-material/LightModeOutlined";
@@ -58,6 +59,7 @@ const NAV: { heading: string; items: { to: string; label: string; icon: ReactNod
   {
     heading: "Engagement",
     items: [
+      { to: "/campaigns", label: "Campaigns", icon: <RouteIcon /> },
       { to: "/emails", label: "Emails", icon: <MailIcon /> },
       { to: "/social", label: "Social", icon: <CampaignIcon /> },
     ],

@@ -16,6 +16,7 @@ const SOURCE_LABEL: Record<Lead["source"], string> = {
   web_form: "web-form",
   facebook_lead_ad: "facebook-lead-ad",
   instagram_dm: "instagram-dm",
+  whatsapp: "whatsapp",
   facebook_dm: "facebook-dm",
   chat: "chat",
   voice: "voice",

@@ -14,6 +14,11 @@ import {
   WRITE_RISK,
   autosendMode,
   type IndustryConfig,
+  SCENARIOS,
+  type ShowItem,
+  type ShowOptions,
+  type CampaignChannel,
+  type CampaignStore,
 } from "@ghl-lk/agent-core";
 import { checkCredentials, clearCookie, createSession, readSessionCookie, sessionCookie, verifySession } from "./auth.js";
 import { ADMIN_ONLY_READS, maskForViewer } from "./access.js";
@@ -146,6 +151,13 @@ export interface AdminDeps {
    * disk. Returns undefined for anything that isn't a known asset.
    */
   readAsset?: (name: string) => Promise<{ body: string; contentType: string } | undefined>;
+  /** Outgoing campaigns and the demo scenarios. Absent without a database and GHL. */
+  campaigns?: {
+    store: CampaignStore;
+    runScenario: (id: string) => { name: string };
+    runIncoming: (channel: CampaignChannel) => { name: string };
+    runShow: (opts: ShowOptions) => ShowItem[];
+  };
   onLog?: (msg: string, data?: Record<string, unknown>) => void;
 }
 
@@ -159,6 +171,7 @@ interface RouteContext {
   writer?: AdminWriter;
   live?: LiveSessions;
   publisher?: SocialPublisher;
+  campaigns?: AdminDeps["campaigns"];
   onLog: (msg: string, data?: Record<string, unknown>) => void;
 }
 
@@ -651,6 +664,72 @@ export function createAdminHandler(deps: AdminDeps) {
         return json(200, out);
       },
     },
+    // ------------------------------------------------------------ campaigns --
+    {
+      method: "GET",
+      path: "campaigns",
+      needs: ["db"],
+      handle: async (c) => {
+        if (!c.campaigns) return json(503, { ok: false, error: "campaigns need DATABASE_URL and GHL_PIT" });
+        const items = await c.campaigns.store.recent(100);
+        const withSteps = await Promise.all(items.map(async (e) => ({ ...e, steps: await c.campaigns!.store.steps(e.id) })));
+        return json(200, {
+          items: withSteps,
+          scenarios: SCENARIOS.map(({ id, title, blurb, channel, outcome }) => ({ id, title, blurb, channel, outcome })),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "campaigns/stop",
+      needs: ["db"],
+      handle: async (c) => {
+        if (!c.campaigns) return json(503, { ok: false, error: "campaigns need DATABASE_URL and GHL_PIT" });
+        await c.campaigns.store.update(String(c.req.body?.id ?? ""), { status: "stopped", nextAt: null });
+        return json(200, { ok: true });
+      },
+    },
+    {
+      method: "POST",
+      path: "demo/show",
+      needs: ["db", "ghl"],
+      handle: async (c) => {
+        if (!c.campaigns) return json(503, { ok: false, error: "campaigns need DATABASE_URL and GHL_PIT" });
+        const b = (c.req.body ?? {}) as ShowOptions;
+        const plan = c.campaigns.runShow({
+          channels: Array.isArray(b.channels) ? b.channels : undefined,
+          outcomes: Array.isArray(b.outcomes) ? b.outcomes : undefined,
+          gapSeconds: typeof b.gapSeconds === "number" ? Math.min(Math.max(b.gapSeconds, 5), 300) : undefined,
+          includeSilent: b.includeSilent,
+        });
+        c.onLog("admin started a show", { leads: plan.length });
+        return json(200, { ok: true, plan });
+      },
+    },
+    {
+      method: "POST",
+      path: "demo/incoming",
+      needs: ["db", "ghl"],
+      handle: async (c) => {
+        if (!c.campaigns) return json(503, { ok: false, error: "campaigns need DATABASE_URL and GHL_PIT" });
+        const channel = String(c.req.body?.channel ?? "") as CampaignChannel;
+        if (!["Email", "IG", "FB", "WhatsApp", "SMS"].includes(channel)) return json(400, { ok: false, error: "unknown channel" });
+        const out = c.campaigns.runIncoming(channel);
+        c.onLog("admin started a demo incoming lead", { channel, lead: out.name });
+        return json(200, { ok: true, name: out.name });
+      },
+    },
+    {
+      method: "POST",
+      path: "demo/run",
+      needs: ["db", "ghl"],
+      handle: async (c) => {
+        if (!c.campaigns) return json(503, { ok: false, error: "campaigns need DATABASE_URL and GHL_PIT" });
+        const out = c.campaigns.runScenario(String(c.req.body?.id ?? ""));
+        c.onLog("admin started demo scenario", { id: c.req.body?.id, lead: out.name });
+        return json(200, { ok: true, name: out.name });
+      },
+    },
     {
       method: "POST",
       path: "social/publish",
@@ -800,6 +879,7 @@ export function createAdminHandler(deps: AdminDeps) {
         writer,
         live,
         publisher,
+        campaigns: deps.campaigns,
         onLog,
       });
       return session!.role === "admin" ? res : maskForViewer(res);

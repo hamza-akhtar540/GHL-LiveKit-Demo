@@ -17,7 +17,13 @@ import { resolve, dirname, extname, normalize } from "node:path";
 import { createRequire } from "node:module";
 import { AccessToken } from "livekit-server-sdk";
 import {
+  CampaignEngine,
   CrmSync,
+  PgCampaignStore,
+  startScenario,
+  startIncoming,
+  planShow,
+  runShow,
   LeadFollowUp,
   automationEnabled,
   startAutomation,
@@ -113,12 +119,70 @@ async function readRawBody(request: IncomingMessage): Promise<Buffer> {
  * none.
  */
 /**
+ * Outgoing campaigns. One engine for the whole process: the lead webhook, the
+ * scheduler and the demo lab all share it, so a running campaign has exactly one
+ * owner and a step can't be sent twice.
+ */
+const campaignKit =
+  process.env.DATABASE_URL && process.env.GHL_PIT
+    ? (() => {
+        const log = (msg: string, data?: Record<string, unknown>) =>
+          console.log(`[campaigns] ${msg}`, data ? JSON.stringify(data) : "");
+        const store = new PgCampaignStore();
+        const conversations = new PgConversationStore();
+        const crm = new CrmSync(undefined, (err, op) => log(`crm ${op} failed`, { err: String(err).slice(0, 160) }));
+        const engine = new CampaignEngine({ store, crm, cfg: industry, conversations, onLog: log });
+        const ingestor = new LeadIngestor({
+          store: new PgLeadStore(),
+          crm,
+          conversations,
+          campaigns: engine,
+          cfg: industry,
+          onLog: log,
+        });
+        return { engine, store, crm, ingestor, log };
+      })()
+    : undefined;
+
+/**
  * The admin dashboard. Kept separate from `leadDeps` since it needs GHL and
  * LiveKit collaborators the lead pipeline doesn't, and it's fine for it to be
  * unavailable (503, not a crash) on a box with no database configured.
  */
 const adminHandler = createAdminHandler({
   cfg: industry,
+  campaigns: campaignKit
+    ? {
+        store: campaignKit.store,
+        runShow: (opts) => {
+          const plan = planShow(opts);
+          runShow(plan, {
+            ingestor: campaignKit.ingestor,
+            engine: campaignKit.engine,
+            store: campaignKit.store,
+            crm: campaignKit.crm,
+            onLog: campaignKit.log,
+          });
+          return plan;
+        },
+        runIncoming: (channel) =>
+          startIncoming(channel, {
+            ingestor: campaignKit.ingestor,
+            engine: campaignKit.engine,
+            store: campaignKit.store,
+            crm: campaignKit.crm,
+            onLog: campaignKit.log,
+          }),
+        runScenario: (id) =>
+          startScenario(id, {
+            ingestor: campaignKit.ingestor,
+            engine: campaignKit.engine,
+            store: campaignKit.store,
+            crm: campaignKit.crm,
+            onLog: campaignKit.log,
+          }),
+      }
+    : undefined,
   // The console is the built `apps/admin` app. One shell serves both the login
   // screen and the console; the app decides which from `/admin/api/me`.
   readHtml: () => readFile(resolve(publicDir, "admin-app", "index.html"), "utf8"),
@@ -161,8 +225,9 @@ const leadDeps = process.env.DATABASE_URL
         : undefined;
 
       return {
-        ingestor: new LeadIngestor({ store, conversations, crm, cfg: industry, onLog }),
-        followUp: new LeadFollowUp({ store, conversations, cfg: industry, onLog }),
+        ingestor: campaignKit?.ingestor ?? new LeadIngestor({ store, conversations, crm, cfg: industry, onLog }),
+        // With campaigns running, the first email is step 1 of the campaign.
+        followUp: campaignKit ? undefined : new LeadFollowUp({ store, conversations, cfg: industry, onLog }),
         onLog,
       };
     })()
@@ -349,7 +414,7 @@ listen(PORT, 10);
  */
 if (process.env.DATABASE_URL && automationEnabled()) {
   const write = (process.env.AUTOMATION_WRITE ?? "on").trim().toLowerCase() !== "off";
-  startAutomation({ cfg: industry, write })
+  startAutomation({ cfg: industry, write, campaigns: campaignKit?.engine })
     .then((a) => {
       console.log(`  automation ${write ? "running" : "in dry run"}:`);
       for (const j of a.jobs) {

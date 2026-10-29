@@ -49,6 +49,11 @@ export class ConversationRecorder {
     });
   }
 
+  /** Resolves once every queued write has landed, so a reader sees them. */
+  async settled(): Promise<void> {
+    await this.queue;
+  }
+
   /** Anything learned mid-conversation: contact details, booking code, outcome. */
   patch(patch: Partial<Omit<Conversation, "id" | "messages">>): void {
     this.enqueue(async () => {

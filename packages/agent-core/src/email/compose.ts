@@ -21,6 +21,7 @@ import { geminiJson } from "../llm/gemini.js";
 export type Trigger =
   | "new_lead" // came in from a form or ad, never spoken to anyone
   | "thank_you" // booked — confirm warmly, set expectations
+  | "chat_ended" // the chat just ended without a booking
   | "abandoned_1h" // left mid-conversation an hour ago
   | "abandoned_24h" // still nothing, a day later
   | "abandoned_3d" // last touch, three days on
@@ -41,6 +42,10 @@ const TRIGGER_INTENT: Record<Trigger, string> = {
   thank_you:
     "They just booked. Confirm it warmly in your own words, restate the key detail " +
     "(what, when), and say what happens next. Short. Don't upsell.",
+  chat_ended:
+    "They were just talking to us and the chat has ended without a booking. Thank them " +
+    "for their time, pick up the specific thing they asked about, and make it easy to " +
+    "come back. One light question, not a pitch.",
   abandoned_1h:
     "They were talking to us and dropped off about an hour ago without booking. " +
     "Nudge gently — pick up the specific thread they left, make it easy to continue. " +

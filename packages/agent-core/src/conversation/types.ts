@@ -10,7 +10,7 @@
  * exact same interface, no caller changes.
  */
 
-export type Channel = "voice" | "chat" | "email" | "instagram" | "facebook";
+export type Channel = "voice" | "chat" | "email" | "instagram" | "facebook" | "whatsapp" | "sms";
 
 /**
  * Who produced a turn.

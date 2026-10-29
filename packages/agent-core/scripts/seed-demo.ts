@@ -40,7 +40,9 @@ if (process.argv.includes("--clear")) {
   // Deleting a contact removes its opportunities and appointments with it. Each
   // contact is checked for the demo tag before deletion, so a real contact can
   // never be removed by a stale id.
-  const ours = await sql`select distinct contact_id from conversations where id like 'demo-%' and contact_id is not null`;
+  const ours = await sql`
+    select distinct contact_id from conversations where id like 'demo-%' and contact_id is not null
+    union select contact_id from campaign_enrolments where simulated`;
   let removed = 0;
   for (const { contact_id: id } of ours) {
     try {
@@ -55,6 +57,10 @@ if (process.argv.includes("--clear")) {
   }
   console.log(`  ghl contacts     removed ${removed}`);
   const counts = {
+    campaign_steps: await sql`delete from campaign_steps where enrolment_id in (select id from campaign_enrolments where simulated)`,
+    campaigns: await sql`delete from campaign_enrolments where simulated`,
+    demo_runs: await sql`delete from conversations where id like 'lead-%demo-run-%' or id like 'ghl-%' and false`,
+    demo_leads: await sql`delete from lead_events where id like '%:demo-run-%'`,
     conversations: await sql`delete from conversations where id like 'demo-%'`,
     bookings: await sql`delete from bookings where code like 'DEMO-%'`,
     lead_events: await sql`delete from lead_events where id like 'demo-%'`,
